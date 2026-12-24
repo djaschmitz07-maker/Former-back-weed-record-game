@@ -1,0 +1,628 @@
+# Voice Recorder & Reverser
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice Recorder & Reverser</title>
+    <style>
+        /* Reset and Base Styles */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: #121218;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* Main Container */
+        .app-container {
+            background: #1e1e28;
+            border-radius: 28px;
+            padding: 36px 24px;
+            width: 100%;
+            max-width: 380px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+        }
+
+        /* Header & Status */
+        .header {
+            text-align: center;
+            width: 100%;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+            color: #f4f4f6;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 8px 16px;
+            border-radius: 99px;
+            font-size: 0.9rem;
+            color: #a0a0b0;
+            transition: all 0.3s ease;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #6c6c7d;
+        }
+
+        .status-badge.recording {
+            background: rgba(239, 68, 68, 0.15);
+            color: #fca5a5;
+        }
+
+        .status-badge.recording .status-dot {
+            background-color: #ef4444;
+            animation: blink 1s infinite;
+        }
+
+        .status-badge.playing {
+            background: rgba(34, 197, 94, 0.15);
+            color: #86efac;
+        }
+
+        .status-badge.playing .status-dot {
+            background-color: #22c55e;
+        }
+
+        .status-badge.reversing {
+            background: rgba(59, 130, 246, 0.15);
+            color: #93c5fd;
+        }
+
+        .status-badge.reversing .status-dot {
+            background-color: #3b82f6;
+        }
+
+        /* Visualizer Bar */
+        .visualizer-wrap {
+            width: 100%;
+            height: 48px;
+            background: #14141c;
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Vertical Stack of Buttons */
+        .button-stack {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            gap: 16px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 20px 24px;
+            border: none;
+            border-radius: 20px;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease, background 0.2s ease;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .btn:active:not(:disabled) {
+            transform: scale(0.97);
+        }
+
+        .btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+            box-shadow: none !important;
+        }
+
+        .btn svg {
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+
+        /* 1. Top Button: Red Record Button */
+        .btn-record {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35);
+        }
+
+        .btn-record:hover:not(:disabled) {
+            background: linear-gradient(135deg, #f87171, #ef4444);
+            box-shadow: 0 10px 28px rgba(239, 68, 68, 0.45);
+        }
+
+        .btn-record.is-recording {
+            animation: pulse-red 1.6s infinite;
+            background: linear-gradient(135deg, #dc2626, #991b1b);
+        }
+
+        /* 2. Middle Button: Green Play Forward Button */
+        .btn-forward {
+            background: linear-gradient(135deg, #22c55e, #16a34a);
+            box-shadow: 0 8px 24px rgba(34, 197, 94, 0.3);
+        }
+
+        .btn-forward:hover:not(:disabled) {
+            background: linear-gradient(135deg, #4ade80, #22c55e);
+            box-shadow: 0 10px 28px rgba(34, 197, 94, 0.4);
+        }
+
+        /* 3. Bottom Button: Play Backwards Button */
+        .btn-backward {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            box-shadow: 0 8px 24px rgba(59, 130, 246, 0.3);
+        }
+
+        .btn-backward:hover:not(:disabled) {
+            background: linear-gradient(135deg, #60a5fa, #3b82f6);
+            box-shadow: 0 10px 28px rgba(59, 130, 246, 0.4);
+        }
+
+        /* Stop Playback Button (Shown only while playing) */
+        .btn-stop {
+            background: rgba(255, 255, 255, 0.12);
+            padding: 14px 20px;
+            font-size: 1rem;
+            border-radius: 16px;
+            display: none;
+        }
+
+        .btn-stop.visible {
+            display: flex;
+        }
+
+        .btn-stop:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Custom Message Box (No alert()) */
+        .message-box {
+            display: none;
+            width: 100%;
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #fca5a5;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 0.88rem;
+            text-align: center;
+            line-height: 1.4;
+        }
+
+        .message-box.show {
+            display: block;
+        }
+
+        /* Animations */
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 16px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.2; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <div class="header">
+            <h1>Voice Reverser</h1>
+            <div id="statusBadge" class="status-badge">
+                <span class="status-dot"></span>
+                <span id="statusText">Tap Red Mic to Record</span>
+            </div>
+        </div>
+
+        <!-- Audio Waveform Visualizer -->
+        <div class="visualizer-wrap">
+            <canvas id="visualizer"></canvas>
+        </div>
+
+        <!-- Custom Error/Info Message Box -->
+        <div id="messageBox" class="message-box"></div>
+
+        <!-- 3 Stacked Action Buttons -->
+        <div class="button-stack">
+            <!-- Top Button: Red Mic Record -->
+            <button id="recordBtn" class="btn btn-record" aria-label="Record Voice">
+                <svg id="micIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                    <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                    <line x1="12" y1="19" x2="12" y2="22"/>
+                </svg>
+                <span id="recordBtnText">Record Voice</span>
+            </button>
+
+            <!-- Middle Button: Green Play Forward -->
+            <button id="playForwardBtn" class="btn btn-forward" disabled aria-label="Play Forward">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="6 4 20 12 6 20 6 4"/>
+                </svg>
+                <span>Play Forward</span>
+            </button>
+
+            <!-- Bottom Button: Play Backwards -->
+            <button id="playBackwardBtn" class="btn btn-backward" disabled aria-label="Play Backwards">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <polygon points="18 4 4 12 18 20 18 4"/>
+                </svg>
+                <span>Play Backwards</span>
+            </button>
+
+            <!-- Optional Stop Button when audio is playing -->
+            <button id="stopBtn" class="btn btn-stop" aria-label="Stop Playback">
+                <svg viewBox="0 0 24 24" fill="currentColor" style="width:20px;height:20px;">
+                    <rect x="6" y="6" width="12" height="12" rx="2"/>
+                </svg>
+                <span>Stop Playing</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // DOM Elements
+        const recordBtn = document.getElementById('recordBtn');
+        const recordBtnText = document.getElementById('recordBtnText');
+        const micIcon = document.getElementById('micIcon');
+        const playForwardBtn = document.getElementById('playForwardBtn');
+        const playBackwardBtn = document.getElementById('playBackwardBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const statusBadge = document.getElementById('statusBadge');
+        const statusText = document.getElementById('statusText');
+        const messageBox = document.getElementById('messageBox');
+        const canvas = document.getElementById('visualizer');
+        const canvasCtx = canvas.getContext('2d');
+
+        // Persistent Audio State (stays alive forever across recordings)
+        let audioContext = null;
+        let persistentStream = null;
+        let micSource = null;
+        let micAnalyser = null;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let forwardBuffer = null;
+        let backwardBuffer = null;
+        let activeSource = null;
+        let isRecording = false;
+        let animationId = null;
+
+        // Resize canvas accurately for crisp lines
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width * window.devicePixelRatio;
+            canvas.height = rect.height * window.devicePixelRatio;
+            drawIdleLine();
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function drawIdleLine() {
+            canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+            canvasCtx.lineWidth = 2 * window.devicePixelRatio;
+            canvasCtx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            canvasCtx.beginPath();
+            canvasCtx.moveTo(0, canvas.height / 2);
+            canvasCtx.lineTo(canvas.width, canvas.height / 2);
+            canvasCtx.stroke();
+        }
+
+        function showMessage(msg) {
+            messageBox.textContent = msg;
+            messageBox.classList.add('show');
+        }
+
+        function hideMessage() {
+            messageBox.classList.remove('show');
+        }
+
+        function setStatus(text, stateClass = '') {
+            statusText.textContent = text;
+            statusBadge.className = 'status-badge ' + stateClass;
+        }
+
+        function resetMicButtonUI() {
+            isRecording = false;
+            recordBtn.classList.remove('is-recording');
+            recordBtnText.textContent = 'Record Voice';
+            micIcon.innerHTML = `
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+            `;
+        }
+
+        async function ensureAudioReady() {
+            if (!audioContext) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                audioContext = new AudioCtx();
+            }
+            if (audioContext.state === 'suspended') {
+                await audioContext.resume();
+            }
+
+            // Check if we already have a live, active microphone stream
+            const hasLiveTrack = persistentStream &&
+                persistentStream.getAudioTracks().some(track => track.readyState === 'live');
+
+            if (!hasLiveTrack) {
+                persistentStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                micSource = audioContext.createMediaStreamSource(persistentStream);
+                micAnalyser = audioContext.createAnalyser();
+                micAnalyser.fftSize = 512;
+                micSource.connect(micAnalyser);
+            }
+        }
+
+        function stopPlayback() {
+            if (activeSource) {
+                try {
+                    activeSource.onended = null;
+                    activeSource.stop();
+                    activeSource.disconnect();
+                } catch (e) {}
+                activeSource = null;
+            }
+            stopBtn.classList.remove('visible');
+            if (animationId && !isRecording) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+                drawIdleLine();
+            }
+        }
+
+        // Create a reversed clone of an AudioBuffer
+        function createReversedBuffer(buffer) {
+            const numChannels = buffer.numberOfChannels;
+            const length = buffer.length;
+            const sampleRate = buffer.sampleRate;
+            const reversed = audioContext.createBuffer(numChannels, length, sampleRate);
+
+            for (let channel = 0; channel < numChannels; channel++) {
+                const inputData = buffer.getChannelData(channel);
+                const outputData = reversed.getChannelData(channel);
+                for (let i = 0; i < length; i++) {
+                    outputData[i] = inputData[length - 1 - i];
+                }
+            }
+            return reversed;
+        }
+
+        // Visualize Live Mic or Playback
+        function startVisualizer(analyserNode, color) {
+            if (!analyserNode) return;
+            if (animationId) cancelAnimationFrame(animationId);
+
+            const bufferLength = analyserNode.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            function draw() {
+                animationId = requestAnimationFrame(draw);
+                analyserNode.getByteTimeDomainData(dataArray);
+
+                canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
+                canvasCtx.lineWidth = 2.5 * window.devicePixelRatio;
+                canvasCtx.strokeStyle = color;
+                canvasCtx.beginPath();
+
+                const sliceWidth = canvas.width / bufferLength;
+                let x = 0;
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const v = dataArray[i] / 128.0;
+                    const y = (v * canvas.height) / 2;
+
+                    if (i === 0) {
+                        canvasCtx.moveTo(x, y);
+                    } else {
+                        canvasCtx.lineTo(x, y);
+                    }
+                    x += sliceWidth;
+                }
+
+                canvasCtx.lineTo(canvas.width, canvas.height / 2);
+                canvasCtx.stroke();
+            }
+            draw();
+        }
+
+        // Handle Top Red Mic Button Click
+        recordBtn.addEventListener('click', async () => {
+            hideMessage();
+            stopPlayback();
+
+            if (!isRecording) {
+                // Start Recording
+                try {
+                    await ensureAudioReady();
+
+                    audioChunks = [];
+                    mediaRecorder = new MediaRecorder(persistentStream);
+
+                    mediaRecorder.ondataavailable = (event) => {
+                        if (event.data && event.data.size > 0) {
+                            audioChunks.push(event.data);
+                        }
+                    };
+
+                    mediaRecorder.onstop = async () => {
+                        if (animationId) {
+                            cancelAnimationFrame(animationId);
+                            animationId = null;
+                        }
+                        drawIdleLine();
+
+                        if (audioChunks.length === 0) {
+                            setStatus('Recording too short. Try again!');
+                            if (forwardBuffer) {
+                                playForwardBtn.disabled = false;
+                                playBackwardBtn.disabled = false;
+                            }
+                            return;
+                        }
+
+                        setStatus('Processing audio...');
+                        try {
+                            const mimeType = mediaRecorder.mimeType || 'audio/webm';
+                            const audioBlob = new Blob(audioChunks, { type: mimeType });
+                            const arrayBuffer = await audioBlob.arrayBuffer();
+                            forwardBuffer = await audioContext.decodeAudioData(arrayBuffer);
+                            backwardBuffer = createReversedBuffer(forwardBuffer);
+
+                            playForwardBtn.disabled = false;
+                            playBackwardBtn.disabled = false;
+                            setStatus('Ready to play!');
+                        } catch (err) {
+                            showMessage('Could not decode audio. Tap the red mic and speak a bit longer.');
+                            setStatus('Tap Red Mic to Record');
+                            if (forwardBuffer) {
+                                playForwardBtn.disabled = false;
+                                playBackwardBtn.disabled = false;
+                            }
+                        }
+                    };
+
+                    mediaRecorder.onerror = () => {
+                        resetMicButtonUI();
+                        showMessage('Recording error occurred. Tap the red mic to try again.');
+                        setStatus('Tap Red Mic to Record');
+                    };
+
+                    // Collect data every 100ms so short clips never lose audio
+                    mediaRecorder.start(100);
+                    isRecording = true;
+
+                    // Update UI to Recording State
+                    recordBtn.classList.add('is-recording');
+                    recordBtnText.textContent = 'Stop Recording';
+                    micIcon.innerHTML = '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>';
+                    playForwardBtn.disabled = true;
+                    playBackwardBtn.disabled = true;
+                    setStatus('Recording voice...', 'recording');
+                    startVisualizer(micAnalyser, '#ef4444');
+
+                } catch (err) {
+                    resetMicButtonUI();
+                    showMessage('Microphone access denied or unavailable. Please allow mic permissions in your browser.');
+                    setStatus('Microphone blocked');
+                }
+            } else {
+                // Stop Recording (keeping persistentStream open for instant reuse)
+                try {
+                    if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                        mediaRecorder.stop();
+                    }
+                } catch (e) {}
+                resetMicButtonUI();
+            }
+        });
+
+        // Helper to play a given AudioBuffer
+        async function playBuffer(buffer, label, stateClass, waveColor) {
+            if (!buffer) return;
+            hideMessage();
+            stopPlayback();
+
+            if (!audioContext) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                audioContext = new AudioCtx();
+            }
+            if (audioContext.state === 'suspended') {
+                await audioContext.resume();
+            }
+
+            const source = audioContext.createBufferSource();
+            source.buffer = buffer;
+
+            const playAnalyser = audioContext.createAnalyser();
+            playAnalyser.fftSize = 512;
+
+            source.connect(playAnalyser);
+            playAnalyser.connect(audioContext.destination);
+
+            source.onended = () => {
+                if (activeSource === source) {
+                    activeSource = null;
+                    stopBtn.classList.remove('visible');
+                    if (animationId) {
+                        cancelAnimationFrame(animationId);
+                        animationId = null;
+                    }
+                    drawIdleLine();
+                    setStatus('Ready to play!');
+                }
+            };
+
+            activeSource = source;
+            source.start(0);
+            stopBtn.classList.add('visible');
+            setStatus(label, stateClass);
+            startVisualizer(playAnalyser, waveColor);
+        }
+
+        // Handle Middle Green Button (Play Forward)
+        playForwardBtn.addEventListener('click', () => {
+            playBuffer(forwardBuffer, 'Playing forward...', 'playing', '#22c55e');
+        });
+
+        // Handle Bottom Button (Play Backwards)
+        playBackwardBtn.addEventListener('click', () => {
+            playBuffer(backwardBuffer, 'Playing backwards...', 'reversing', '#3b82f6');
+        });
+
+        // Handle Stop Button
+        stopBtn.addEventListener('click', () => {
+            stopPlayback();
+            setStatus('Ready to play!');
+        });
+    </script>
+</body>
+</html>
+
+
